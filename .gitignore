@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.db
+*.sqlite*
+.env
+
+# Node
+node_modules/
+dist/
+coverage/
+
+# Uploads
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# IDE/OS
+.vscode/
+.idea/
+.DS_Store
