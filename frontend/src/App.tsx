@@ -1,16 +1,18 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
-import { ClerkProvider } from '@clerk/clerk-react';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Navbar } from './components/layout/Navbar';
 import { LoginPage } from './pages/auth/LoginPage';
+import { ChangePasswordPage } from './pages/auth/ChangePasswordPage';
 import { SuperAdminDashboard } from './pages/superadmin/SuperAdminDashboard';
 import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { HouseManager } from './pages/admin/HouseManager';
 import { OwnerManager } from './pages/admin/OwnerManager';
+import { UserManager } from './pages/admin/UserManager';
+import { AuditLogView } from './pages/admin/AuditLogView';
 import { ContributionRecorder } from './pages/admin/ContributionRecorder';
 import { ExpenseManager } from './pages/admin/ExpenseManager';
 import { CategoryManager } from './pages/admin/CategoryManager';
@@ -21,23 +23,19 @@ import { ReportsPage } from './pages/admin/ReportsPage';
 import { OwnerDashboard } from './pages/owner/OwnerDashboard';
 import { MySettlements } from './pages/owner/MySettlements';
 import { CommonExpenses } from './pages/owner/CommonExpenses';
+import { homePath, STAFF_ROLES, type Permission } from './lib/permissions';
+import type { UserRole } from './types';
 
-const CLERK_PUBLISHABLE_KEY = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || "pk_test_bG95YWwtdG91Y2FuLTM3LmNsZXJrLmFjY291bnRzLmRldiQ";
+const FullScreenMessage: React.FC<{ text: string }> = ({ text }) => (
+  <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-medium">{text}</div>
+);
 
 const AppLayout: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, mustChangePassword } = useAuth();
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-400 font-medium">
-        Loading AptKeep SaaS...
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
-  }
+  if (isLoading) return <FullScreenMessage text="Loading AptKeep..." />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (mustChangePassword) return <Navigate to="/change-password" replace />;
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
@@ -52,12 +50,12 @@ const AppLayout: React.FC = () => {
   );
 };
 
-const RoleGuard: React.FC<{ allowedRoles: string[] }> = ({ allowedRoles }) => {
-  const { role } = useAuth();
-  if (role && !allowedRoles.includes(role)) {
-    if (role === 'super_admin') return <Navigate to="/superadmin" replace />;
-    if (role === 'apartment_admin') return <Navigate to="/admin" replace />;
-    return <Navigate to="/owner" replace />;
+/** Allow a route by role, and optionally also require a permission. */
+const Guard: React.FC<{ roles: UserRole[]; permission?: Permission }> = ({ roles, permission }) => {
+  const { role, can } = useAuth();
+  if (!role) return <Navigate to="/login" replace />;
+  if (!roles.includes(role) || (permission && !can(permission))) {
+    return <Navigate to={homePath(role)} replace />;
   }
   return <Outlet />;
 };
@@ -68,44 +66,40 @@ export const AppContent: React.FC = () => {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/change-password" element={<ChangePasswordPage />} />
 
       <Route element={<AppLayout />}>
-        {/* Default Root Redirect */}
-        <Route
-          path="/"
-          element={
-            role === 'super_admin' ? (
-              <Navigate to="/superadmin" replace />
-            ) : role === 'apartment_admin' ? (
-              <Navigate to="/admin" replace />
-            ) : (
-              <Navigate to="/owner" replace />
-            )
-          }
-        />
+        <Route path="/" element={<Navigate to={homePath(role)} replace />} />
 
-        {/* Super Admin Routes */}
-        <Route element={<RoleGuard allowedRoles={['super_admin']} />}>
+        <Route element={<Guard roles={['super_admin']} />}>
           <Route path="/superadmin" element={<SuperAdminDashboard />} />
           <Route path="/superadmin/apartments" element={<SuperAdminDashboard />} />
         </Route>
 
-        {/* Apartment Admin Routes */}
-        <Route element={<RoleGuard allowedRoles={['super_admin', 'apartment_admin']} />}>
+        {/* Apartment-wide area: admins, treasurers and viewers (read-only) */}
+        <Route element={<Guard roles={STAFF_ROLES} />}>
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/houses" element={<HouseManager />} />
-          <Route path="/admin/owners" element={<OwnerManager />} />
           <Route path="/admin/contributions" element={<ContributionRecorder />} />
           <Route path="/admin/expenses" element={<ExpenseManager />} />
           <Route path="/admin/categories" element={<CategoryManager />} />
-          <Route path="/admin/settlement" element={<SettlementEngine />} />
           <Route path="/admin/ledger" element={<LedgerView />} />
           <Route path="/admin/notices" element={<NoticesManager />} />
           <Route path="/admin/reports" element={<ReportsPage />} />
         </Route>
+        <Route element={<Guard roles={STAFF_ROLES} permission="users:read" />}>
+          <Route path="/admin/owners" element={<OwnerManager />} />
+          <Route path="/admin/users" element={<UserManager />} />
+        </Route>
+        <Route element={<Guard roles={STAFF_ROLES} permission="settlements:run" />}>
+          <Route path="/admin/settlement" element={<SettlementEngine />} />
+        </Route>
+        <Route element={<Guard roles={STAFF_ROLES} permission="audit:read" />}>
+          <Route path="/admin/audit" element={<AuditLogView />} />
+        </Route>
 
-        {/* House Owner Routes */}
-        <Route element={<RoleGuard allowedRoles={['house_owner', 'super_admin', 'apartment_admin']} />}>
+        {/* House owner area: scoped to the owner's own house */}
+        <Route element={<Guard roles={['house_owner']} />}>
           <Route path="/owner" element={<OwnerDashboard />} />
           <Route path="/owner/contributions" element={<ContributionRecorder />} />
           <Route path="/owner/settlements" element={<MySettlements />} />
@@ -121,18 +115,14 @@ export const AppContent: React.FC = () => {
   );
 };
 
-export const App: React.FC = () => {
-  return (
-    <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY}>
-      <AuthProvider>
-        <ThemeProvider>
-          <Router>
-            <AppContent />
-          </Router>
-        </ThemeProvider>
-      </AuthProvider>
-    </ClerkProvider>
-  );
-};
+export const App: React.FC = () => (
+  <AuthProvider>
+    <ThemeProvider>
+      <Router>
+        <AppContent />
+      </Router>
+    </ThemeProvider>
+  </AuthProvider>
+);
 
 export default App;

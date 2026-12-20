@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { DashboardStats, Contribution, Expense } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -11,6 +12,7 @@ import { Badge } from '../../components/ui/Badge';
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'];
 
 export const AdminDashboard: React.FC = () => {
+  const { can } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentContributions, setRecentContributions] = useState<Contribution[]>([]);
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([]);
@@ -51,12 +53,16 @@ export const AdminDashboard: React.FC = () => {
           <p className="text-sm text-slate-400 font-medium mt-0.5">Real-time fund metrics, contributions, paid expenses & settlement engine</p>
         </div>
         <div className="flex items-center space-x-3">
-          <Button onClick={() => navigate('/admin/contributions')} icon={<Plus size={16} />}>
-            Record Payment
-          </Button>
-          <Button variant="secondary" onClick={() => navigate('/admin/settlement')} icon={<Calculator size={16} />}>
-            Run Settlement
-          </Button>
+          {can('contributions:create') && (
+            <Button onClick={() => navigate('/admin/contributions')} icon={<Plus size={16} />}>
+              Record Payment
+            </Button>
+          )}
+          {can('settlements:run') && (
+            <Button variant="secondary" onClick={() => navigate('/admin/settlement')} icon={<Calculator size={16} />}>
+              Run Settlement
+            </Button>
+          )}
         </div>
       </div>
 

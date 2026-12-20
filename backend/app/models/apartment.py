@@ -19,7 +19,7 @@ class Apartment(Base):
     contact_email: Mapped[str] = mapped_column(String(100), nullable=False)
     contact_phone: Mapped[str] = mapped_column(String(50), nullable=False)
     status: Mapped[ApartmentStatus] = mapped_column(Enum(ApartmentStatus), default=ApartmentStatus.ACTIVE, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     users = relationship("User", back_populates="apartment", cascade="all, delete-orphan")
     houses = relationship("House", back_populates="apartment", cascade="all, delete-orphan")

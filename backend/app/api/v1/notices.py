@@ -4,21 +4,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.core.database import get_db
-from app.core.deps import get_current_tenant_user, require_roles, CurrentTenantUser
+from app.core.deps import get_apartment_user, require_permission, CurrentTenantUser
+from app.core.permissions import Permission
 from app.models.notice import Notice
-from app.models.user import UserRole
 from app.schemas.financial import NoticeCreate, NoticeUpdate, NoticeResponse
 
 router = APIRouter(prefix="/notices", tags=["Notices"])
 
 @router.get("", response_model=List[NoticeResponse])
 async def list_notices(
-    tenant_user: CurrentTenantUser = Depends(get_current_tenant_user),
+    tenant_user: CurrentTenantUser = Depends(get_apartment_user),
     db: AsyncSession = Depends(get_db)
 ):
-    if not tenant_user.apartment_id:
-        raise HTTPException(status_code=400, detail="Apartment context required")
-
     result = await db.execute(
         select(Notice)
         .where(Notice.apartment_id == tenant_user.apartment_id)
@@ -29,12 +26,9 @@ async def list_notices(
 @router.post("", response_model=NoticeResponse, status_code=status.HTTP_201_CREATED)
 async def create_notice(
     notice_data: NoticeCreate,
-    tenant_user: CurrentTenantUser = Depends(require_roles([UserRole.SUPER_ADMIN, UserRole.APARTMENT_ADMIN])),
+    tenant_user: CurrentTenantUser = Depends(require_permission(Permission.NOTICES_MANAGE)),
     db: AsyncSession = Depends(get_db)
 ):
-    if not tenant_user.apartment_id:
-        raise HTTPException(status_code=400, detail="Apartment context required")
-
     notice = Notice(
         apartment_id=tenant_user.apartment_id,
         title=notice_data.title,
@@ -51,7 +45,7 @@ async def create_notice(
 async def update_notice(
     notice_id: int,
     notice_data: NoticeUpdate,
-    tenant_user: CurrentTenantUser = Depends(require_roles([UserRole.SUPER_ADMIN, UserRole.APARTMENT_ADMIN])),
+    tenant_user: CurrentTenantUser = Depends(require_permission(Permission.NOTICES_MANAGE)),
     db: AsyncSession = Depends(get_db)
 ):
     res = await db.execute(
@@ -78,7 +72,7 @@ async def update_notice(
 @router.delete("/{notice_id}")
 async def delete_notice(
     notice_id: int,
-    tenant_user: CurrentTenantUser = Depends(require_roles([UserRole.SUPER_ADMIN, UserRole.APARTMENT_ADMIN])),
+    tenant_user: CurrentTenantUser = Depends(require_permission(Permission.NOTICES_MANAGE)),
     db: AsyncSession = Depends(get_db)
 ):
     res = await db.execute(

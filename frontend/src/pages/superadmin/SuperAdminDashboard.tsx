@@ -1,14 +1,30 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Plus, Shield, Users, CheckCircle2, AlertTriangle, Trash2, Power } from 'lucide-react';
-import { api } from '../../services/api';
+import { Building2, Plus, Shield, Users, CheckCircle2, AlertTriangle, Trash2, Power, ArrowRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { api, apiError } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { CredentialNotice, type Credential } from '../../components/CredentialNotice';
 import { Apartment } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 import { Input } from '../../components/ui/Input';
 
+interface PlatformAnalytics {
+  total_apartments: number;
+  active_apartments: number;
+  suspended_apartments: number;
+  total_houses: number;
+  total_owners: number;
+  total_contributions: number;
+  total_expenses: number;
+}
+
 export const SuperAdminDashboard: React.FC = () => {
-  const [analytics, setAnalytics] = useState<any>(null);
+  const navigate = useNavigate();
+  const { setSuperAdminContext, superAdminContext } = useAuth();
+  const [credential, setCredential] = useState<Credential | null>(null);
+  const [analytics, setAnalytics] = useState<PlatformAnalytics | null>(null);
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -46,7 +62,7 @@ export const SuperAdminDashboard: React.FC = () => {
     e.preventDefault();
     setCreating(true);
     try {
-      await api.post('/super-admin/apartments', {
+      const res = await api.post('/super-admin/apartments', {
         name,
         code,
         address,
@@ -54,13 +70,18 @@ export const SuperAdminDashboard: React.FC = () => {
         contact_phone: phone,
         admin_name: adminName,
         admin_email: adminEmail,
-        admin_password: adminPassword
+        admin_password: adminPassword || undefined
       });
       setIsCreateOpen(false);
+      setCredential({
+        email: res.data.admin_email,
+        password: res.data.temporary_password,
+        title: `Admin login for ${res.data.apartment.name}`,
+      });
       resetForm();
       fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to create apartment');
+    } catch (err) {
+      alert(apiError(err, 'Failed to create apartment'));
     } finally {
       setCreating(false);
     }
@@ -80,21 +101,30 @@ export const SuperAdminDashboard: React.FC = () => {
   const toggleStatus = async (aptId: number, currentStatus: string) => {
     const nextStatus = currentStatus === 'active' ? 'suspended' : 'active';
     try {
-      await api.patch(`/super-admin/apartments/${aptId}/status?status_val=${nextStatus}`);
+      await api.patch(`/super-admin/apartments/${aptId}/status`, { status: nextStatus });
       fetchData();
     } catch (err) {
-      alert('Failed to update status');
+      alert(apiError(err, 'Failed to update status'));
     }
   };
 
-  const deleteApartment = async (aptId: number) => {
-    if (!confirm('Are you sure you want to delete this apartment? This cannot be undone.')) return;
+  const deleteApartment = async (apt: Apartment) => {
+    const typed = prompt(
+      `This permanently deletes ${apt.name} and ALL of its houses, users and financial records.\n\nType the apartment code (${apt.code}) to confirm:`
+    );
+    if (!typed) return;
     try {
-      await api.delete(`/super-admin/apartments/${aptId}`);
+      await api.delete(`/super-admin/apartments/${apt.id}`, { data: { confirm_code: typed } });
+      if (superAdminContext === apt.id) setSuperAdminContext(null);
       fetchData();
     } catch (err) {
-      alert('Failed to delete apartment');
+      alert(apiError(err, 'Failed to delete apartment'));
     }
+  };
+
+  const manageApartment = (apt: Apartment) => {
+    setSuperAdminContext(apt.id);
+    navigate('/admin');
   };
 
   if (loading) {
@@ -186,7 +216,15 @@ export const SuperAdminDashboard: React.FC = () => {
                       {apt.status}
                     </Badge>
                   </td>
-                  <td className="px-6 py-4 text-right space-x-2">
+                  <td className="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                    <Button
+                      size="sm"
+                      onClick={() => manageApartment(apt)}
+                      icon={<ArrowRight size={14} />}
+                      disabled={apt.status !== 'active'}
+                    >
+                      Manage
+                    </Button>
                     <Button
                       size="sm"
                       variant={apt.status === 'active' ? 'secondary' : 'primary'}
@@ -198,7 +236,7 @@ export const SuperAdminDashboard: React.FC = () => {
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => deleteApartment(apt.id)}
+                      onClick={() => deleteApartment(apt)}
                       icon={<Trash2 size={14} />}
                     >
                       Delete
@@ -225,7 +263,8 @@ export const SuperAdminDashboard: React.FC = () => {
             <div className="space-y-3">
               <Input label="Admin Full Name" placeholder="John Doe" value={adminName} onChange={(e) => setAdminName(e.target.value)} required />
               <Input label="Admin Email" type="email" placeholder="admin@granite.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required />
-              <Input label="Admin Password" type="password" placeholder="••••••••" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} required />
+              <Input label="Admin Password (optional)" type="password" placeholder="Leave empty to generate one" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+              <p className="text-[11px] text-slate-400">The admin will be asked to set their own password at first sign-in.</p>
             </div>
           </div>
 
@@ -235,6 +274,8 @@ export const SuperAdminDashboard: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      <CredentialNotice credential={credential} onClose={() => setCredential(null)} />
     </div>
   );
 };

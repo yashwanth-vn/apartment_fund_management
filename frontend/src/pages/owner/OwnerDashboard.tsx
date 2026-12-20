@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, CreditCard, Calculator, BookOpen, Bell, ArrowUpRight, ArrowDownRight, FileText, Download } from 'lucide-react';
-import { api } from '../../services/api';
+import { Wallet, CreditCard, Calculator, Bell, Download } from 'lucide-react';
+import { api, apiError } from '../../services/api';
 import { House, Contribution, Settlement, LedgerEntry, Notice } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
@@ -54,7 +54,7 @@ export const OwnerDashboard: React.FC = () => {
       ]);
       downloadCSV(`My_House_Statement_Unit_${house.house_number}.csv`, headers, rows);
     } catch (err) {
-      alert('Failed to download statement');
+      alert(apiError(err, 'Failed to download statement'));
     }
   };
 

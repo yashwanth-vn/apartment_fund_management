@@ -1,11 +1,18 @@
-from pydantic import BaseModel, EmailStr
-from typing import Optional
+from pydantic import BaseModel, BeforeValidator, ConfigDict, EmailStr, StringConstraints
+from typing import Annotated, Optional
+from app.schemas.common import Name
 from datetime import datetime
 from app.models.apartment import ApartmentStatus
 
+ApartmentCode = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip().upper() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[A-Z0-9_-]{2,30}$"),
+]
+
 class ApartmentBase(BaseModel):
-    name: str
-    code: str
+    name: Name
+    code: ApartmentCode
     logo_url: Optional[str] = None
     address: str
     contact_email: EmailStr
@@ -13,8 +20,9 @@ class ApartmentBase(BaseModel):
 
 class ApartmentCreate(ApartmentBase):
     admin_email: EmailStr
-    admin_name: str
-    admin_password: str
+    admin_name: Name
+    # Leave empty to have the server generate a temporary password.
+    admin_password: Optional[str] = None
 
 class ApartmentUpdate(BaseModel):
     name: Optional[str] = None
@@ -22,12 +30,17 @@ class ApartmentUpdate(BaseModel):
     address: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     contact_phone: Optional[str] = None
-    status: Optional[ApartmentStatus] = None
+
+class ApartmentCreatedResponse(BaseModel):
+    apartment: "ApartmentResponse"
+    admin_email: str
+    temporary_password: str
 
 class ApartmentResponse(ApartmentBase):
     id: int
     status: ApartmentStatus
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+ApartmentCreatedResponse.model_rebuild()

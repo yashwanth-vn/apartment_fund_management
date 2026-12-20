@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Receipt, Paperclip } from 'lucide-react';
 import { api } from '../../services/api';
 import { Expense } from '../../types';
-import { Badge } from '../../components/ui/Badge';
 
 export const CommonExpenses: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);

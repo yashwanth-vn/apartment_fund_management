@@ -12,35 +12,46 @@ import {
   FileSpreadsheet,
   Bell,
   LogOut,
-  Shield,
-  Layers,
-  FolderCog
+  FolderCog,
+  UserCog,
+  ScrollText,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Badge } from '../ui/Badge';
+import { ROLE_BADGE, ROLE_LABELS, type Permission } from '../../lib/permissions';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  permission?: Permission;
+}
 
 export const Sidebar: React.FC = () => {
-  const { user, role, logout } = useAuth();
+  const { user, role, logout, can, superAdminContext } = useAuth();
 
-  const superAdminLinks = [
+  const superAdminLinks: NavItem[] = [
     { to: '/superadmin', label: 'Overview', icon: LayoutDashboard },
     { to: '/superadmin/apartments', label: 'All Apartments', icon: Building2 },
   ];
 
-  const adminLinks = [
+  const adminLinks: NavItem[] = [
     { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/admin/houses', label: 'Houses', icon: Home },
-    { to: '/admin/owners', label: 'House Owners', icon: Users },
+    { to: '/admin/owners', label: 'House Owners', icon: Users, permission: 'users:read' },
+    { to: '/admin/users', label: 'Users & Roles', icon: UserCog, permission: 'users:read' },
     { to: '/admin/contributions', label: 'Contributions', icon: CreditCard },
     { to: '/admin/expenses', label: 'Expenses', icon: Receipt },
     { to: '/admin/categories', label: 'Categories', icon: FolderCog },
-    { to: '/admin/settlement', label: 'Settlement Engine', icon: Calculator },
-    { to: '/admin/ledger', label: 'Ledger Audit', icon: BookOpen },
+    { to: '/admin/settlement', label: 'Settlement Engine', icon: Calculator, permission: 'settlements:run' },
+    { to: '/admin/ledger', label: 'Ledger', icon: BookOpen },
     { to: '/admin/notices', label: 'Notice Board', icon: Bell },
     { to: '/admin/reports', label: 'Reports & Exports', icon: FileSpreadsheet },
+    { to: '/admin/audit', label: 'Audit Log', icon: ScrollText, permission: 'audit:read' },
   ];
 
-  const ownerLinks = [
+  const ownerLinks: NavItem[] = [
     { to: '/owner', label: 'My Balance', icon: LayoutDashboard },
     { to: '/owner/contributions', label: 'My Contributions', icon: CreditCard },
     { to: '/owner/settlements', label: 'My Settlements', icon: Calculator },
@@ -50,9 +61,13 @@ export const Sidebar: React.FC = () => {
     { to: '/owner/notices', label: 'Notices', icon: Bell },
   ];
 
-  let links = adminLinks;
-  if (role === 'super_admin') links = superAdminLinks;
+  let links: NavItem[] = adminLinks;
+  if (role === 'super_admin') {
+    // A super admin manages one apartment at a time after picking it on the overview page.
+    links = superAdminContext ? [...superAdminLinks, ...adminLinks] : superAdminLinks;
+  }
   if (role === 'house_owner') links = ownerLinks;
+  links = links.filter((l) => !l.permission || can(l.permission));
 
   return (
     <aside className="w-64 bg-slate-900/95 border-r border-slate-800/80 flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
@@ -76,13 +91,11 @@ export const Sidebar: React.FC = () => {
         {/* Role Badge */}
         <div className="px-6 py-3 border-b border-slate-800/40 flex items-center justify-between">
           <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Role</span>
-          <Badge variant={role === 'super_admin' ? 'danger' : role === 'apartment_admin' ? 'info' : 'success'}>
-            {role === 'super_admin' ? 'Super Admin' : role === 'apartment_admin' ? 'Apt Admin' : 'House Owner'}
-          </Badge>
+          {role && <Badge variant={ROLE_BADGE[role]}>{ROLE_LABELS[role]}</Badge>}
         </div>
 
         {/* Nav Links */}
-        <nav className="px-3 py-4 space-y-1">
+        <nav className="px-3 py-4 space-y-1 overflow-y-auto max-h-[calc(100vh-260px)]">
           {links.map((link) => {
             const Icon = link.icon;
             return (

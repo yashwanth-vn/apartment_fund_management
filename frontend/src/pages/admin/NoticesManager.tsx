@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Plus, Pin, Trash2, CheckCircle2 } from 'lucide-react';
-import { api } from '../../services/api';
+import { Bell, Plus, Pin, Trash2 } from 'lucide-react';
+import { api, apiError } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { Notice } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -8,6 +9,8 @@ import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 
 export const NoticesManager: React.FC = () => {
+  const { can } = useAuth();
+  const canManage = can('notices:manage');
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -42,8 +45,8 @@ export const NoticesManager: React.FC = () => {
       setContent('');
       setIsPinned(false);
       fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to create notice');
+    } catch (err) {
+      alert(apiError(err, 'Failed to create notice'));
     } finally {
       setSubmitting(false);
     }
@@ -55,7 +58,7 @@ export const NoticesManager: React.FC = () => {
       await api.delete(`/notices/${noticeId}`);
       fetchData();
     } catch (err) {
-      alert('Failed to delete notice');
+      alert(apiError(err, 'Failed to delete notice'));
     }
   };
 
@@ -70,12 +73,15 @@ export const NoticesManager: React.FC = () => {
           </h2>
           <p className="text-sm text-slate-400 font-medium">Broadcast announcements, schedules, and meeting notices to residents</p>
         </div>
-        <Button onClick={() => setIsAddModalOpen(true)} icon={<Plus size={16} />}>
-          Create Notice
-        </Button>
+        {canManage && (
+          <Button onClick={() => setIsAddModalOpen(true)} icon={<Plus size={16} />}>
+            Create Notice
+          </Button>
+        )}
       </div>
 
       <div className="space-y-4">
+        {notices.length === 0 && <p className="text-slate-500 text-sm">No notices posted yet.</p>}
         {notices.map((n) => (
           <div
             key={n.id}
@@ -94,13 +100,13 @@ export const NoticesManager: React.FC = () => {
                 <p className="text-xs text-slate-400">Posted on {new Date(n.created_at).toLocaleString()}</p>
               </div>
 
-              <button
+              {canManage && <button
                 onClick={() => deleteNotice(n.id)}
                 className="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800 transition-colors"
                 title="Delete Notice"
               >
                 <Trash2 size={16} />
-              </button>
+              </button>}
             </div>
 
             <p className="mt-4 text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-950/60 p-4 rounded-xl border border-slate-800/60">

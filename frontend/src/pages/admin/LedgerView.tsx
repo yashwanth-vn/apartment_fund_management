@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, Search, ArrowUpRight, ArrowDownRight, Filter } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { api } from '../../services/api';
 import { LedgerEntry, House } from '../../types';
 import { Badge } from '../../components/ui/Badge';
-import { Input } from '../../components/ui/Input';
 
 export const LedgerView: React.FC = () => {
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
@@ -29,6 +28,7 @@ export const LedgerView: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedHouse]);
 
   if (loading) return <div className="p-8 text-slate-400">Loading Financial Ledger...</div>;

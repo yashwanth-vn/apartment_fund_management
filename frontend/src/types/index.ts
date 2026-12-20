@@ -1,4 +1,4 @@
-export type UserRole = 'super_admin' | 'apartment_admin' | 'house_owner';
+export type UserRole = 'super_admin' | 'apartment_admin' | 'treasurer' | 'viewer' | 'house_owner';
 export type ApartmentStatus = 'active' | 'suspended';
 export type OccupancyStatus = 'occupied' | 'vacant' | 'rented';
 export type HouseStatus = 'active' | 'inactive';
@@ -19,6 +19,41 @@ export interface User {
   phone?: string | null;
   status?: string;
   apartment_name?: string | null;
+  must_change_password?: boolean;
+  permissions?: string[];
+  last_login_at?: string | null;
+  temporary_password?: string | null;
+}
+
+export interface ManagedUser {
+  id: number;
+  apartment_id?: number | null;
+  email: string;
+  role: UserRole;
+  full_name: string;
+  phone?: string | null;
+  status: 'active' | 'inactive';
+  must_change_password: boolean;
+  last_login_at?: string | null;
+  house_id?: number | null;
+  house_number?: string | null;
+  created_at: string;
+}
+
+export interface UserCredential {
+  user: ManagedUser;
+  temporary_password: string;
+}
+
+export interface AuditLog {
+  id: number;
+  apartment_id?: number | null;
+  user_id?: number | null;
+  user_name?: string | null;
+  action: string;
+  target_entity: string;
+  details?: string | null;
+  timestamp: string;
 }
 
 export interface Apartment {
@@ -46,6 +81,7 @@ export interface House {
   status: HouseStatus;
   balance: number;
   created_at: string;
+  temporary_password?: string | null;
 }
 
 export interface Contribution {
@@ -62,6 +98,8 @@ export interface Contribution {
   payment_date: string;
   remarks?: string | null;
   ledger_entry_id?: number | null;
+  reversed_at?: string | null;
+  reversal_reason?: string | null;
   created_at: string;
 }
 
@@ -95,6 +133,7 @@ export interface SettlementPreview {
   total_amount: number;
   active_houses_count: number;
   per_house_share: number;
+  houses_with_extra_cent: number;
   expense_ids: number[];
 }
 

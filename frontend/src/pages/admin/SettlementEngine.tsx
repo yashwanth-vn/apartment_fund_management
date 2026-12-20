@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Calculator, Play, RotateCcw, AlertTriangle, CheckCircle2, FileText, ArrowRight } from 'lucide-react';
-import { api } from '../../services/api';
+import { Calculator, Play, RotateCcw, CheckCircle2 } from 'lucide-react';
+import { api, apiError } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import { SettlementPreview, Settlement } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Badge } from '../../components/ui/Badge';
 import { Modal } from '../../components/ui/Modal';
 
 export const SettlementEngine: React.FC = () => {
+  const { can } = useAuth();
+  const canReverse = can('settlements:reverse');
   const [preview, setPreview] = useState<SettlementPreview | null>(null);
   const [settlements, setSettlements] = useState<Settlement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,22 +42,22 @@ export const SettlementEngine: React.FC = () => {
       await api.post('/settlements/confirm');
       setIsPreviewModalOpen(false);
       fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to execute settlement');
+    } catch (err) {
+      alert(apiError(err, 'Failed to execute settlement'));
     } finally {
       setExecuting(false);
     }
   };
 
   const handleReverseSettlement = async (settlementId: number) => {
-    if (!confirm('Are you sure you want to REVERSE this settlement? This will refund all house debits and revert expenses to PENDING.')) {
+    if (!confirm('Reverse this settlement? Every house that was charged gets an exact refund, and its expenses become unsettled again.')) {
       return;
     }
     try {
       await api.post(`/settlements/${settlementId}/reverse`);
       fetchData();
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to reverse settlement');
+    } catch (err) {
+      alert(apiError(err, 'Failed to reverse settlement'));
     }
   };
 
@@ -140,7 +143,7 @@ export const SettlementEngine: React.FC = () => {
                     </Badge>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    {s.status === 'completed' && (
+                    {s.status === 'completed' && canReverse && (
                       <Button
                         size="sm"
                         variant="danger"
@@ -184,6 +187,11 @@ export const SettlementEngine: React.FC = () => {
               <span>Debit Per House:</span>
               <span>${preview?.per_house_share.toFixed(2)} / House</span>
             </div>
+            {!!preview?.houses_with_extra_cent && (
+              <p className="text-[11px] text-slate-400">
+                The total doesn't divide evenly, so {preview.houses_with_extra_cent} house(s) pay one extra cent. The debits add up to exactly ${preview.total_amount.toFixed(2)}.
+              </p>
+            )}
           </div>
 
           <div className="pt-4 flex justify-end space-x-3">

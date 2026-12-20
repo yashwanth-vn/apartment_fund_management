@@ -1,55 +1,33 @@
-import React, { useState } from 'react';
-import { Sun, Moon, Building2, Key, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Sun, Moon, Building2, Key, LogOut as ExitIcon } from 'lucide-react';
+import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
-import { api } from '../../services/api';
 import { Modal } from '../ui/Modal';
-import { Input } from '../ui/Input';
-import { Button } from '../ui/Button';
+import { PasswordForm } from '../PasswordForm';
 
 export const Navbar: React.FC = () => {
-  const { user } = useAuth();
+  const { user, setUser, role, superAdminContext, setSuperAdminContext } = useAuth();
+  const navigate = useNavigate();
+  const [contextName, setContextName] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (role !== 'super_admin' || !superAdminContext) {
+      setContextName(null);
+      return;
+    }
+    api.get('/apartments/my-apartment')
+      .then((res) => setContextName(res.data.name))
+      .catch(() => setSuperAdminContext(null));
+  }, [role, superAdminContext, setSuperAdminContext]);
+
+  const exitContext = () => {
+    setSuperAdminContext(null);
+    navigate('/superadmin');
+  };
   const { theme, toggleTheme } = useTheme();
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMessage('');
-    setError('');
-
-    if (newPassword !== confirmPassword) {
-      setError('New passwords do not match');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      await api.post('/auth/change-password', {
-        current_password: currentPassword,
-        new_password: newPassword
-      });
-      setMessage('Password updated successfully!');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setTimeout(() => setIsPasswordModalOpen(false), 1500);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to change password');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   return (
     <>
@@ -59,9 +37,18 @@ export const Navbar: React.FC = () => {
           <div className="flex items-center space-x-2 text-slate-300">
             <Building2 size={18} className="text-blue-400" />
             <span className="font-semibold text-sm text-white">
-              {user?.apartment_name || 'Apartment Maintenance Management System'}
+              {contextName || user?.apartment_name || 'Apartment Maintenance Management System'}
             </span>
           </div>
+          {contextName && (
+            <button
+              onClick={exitContext}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20"
+              title="Stop managing this apartment"
+            >
+              <ExitIcon size={12} /> Exit apartment
+            </button>
+          )}
         </div>
 
         {/* Right Controls */}
@@ -95,50 +82,13 @@ export const Navbar: React.FC = () => {
 
       {/* Change Password Modal */}
       <Modal isOpen={isPasswordModalOpen} onClose={() => setIsPasswordModalOpen(false)} title="Change Your Password">
-        <form onSubmit={handleChangePassword} className="space-y-4">
-          {message && (
-            <div className="p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-xs text-emerald-400 font-medium flex items-center gap-1.5">
-              <CheckCircle2 size={16} /> {message}
-            </div>
-          )}
-          {error && (
-            <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl text-xs text-rose-400 font-medium">
-              {error}
-            </div>
-          )}
-
-          <Input
-            label="Current Password"
-            type="password"
-            placeholder="••••••••"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            required
-          />
-
-          <Input
-            label="New Password"
-            type="password"
-            placeholder="••••••••"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            required
-          />
-
-          <Input
-            label="Confirm New Password"
-            type="password"
-            placeholder="••••••••"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-          />
-
-          <div className="pt-4 flex justify-end space-x-3">
-            <Button variant="secondary" onClick={() => setIsPasswordModalOpen(false)} type="button">Cancel</Button>
-            <Button type="submit" disabled={submitting}>{submitting ? 'Updating...' : 'Update Password'}</Button>
-          </div>
-        </form>
+        <PasswordForm
+          onCancel={() => setIsPasswordModalOpen(false)}
+          onDone={(u) => {
+            setUser(u);
+            setTimeout(() => setIsPasswordModalOpen(false), 1200);
+          }}
+        />
       </Modal>
     </>
   );

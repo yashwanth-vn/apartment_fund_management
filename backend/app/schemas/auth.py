@@ -1,29 +1,13 @@
+from datetime import datetime
+from typing import List, Optional
+
 from pydantic import BaseModel, EmailStr
-from typing import Optional
+
 
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
 
-class GoogleLoginRequest(BaseModel):
-    id_token: Optional[str] = None
-    email: Optional[EmailStr] = None
-    full_name: Optional[str] = None
-
-class ClerkLoginRequest(BaseModel):
-    clerk_token: Optional[str] = None
-    email: EmailStr
-    full_name: Optional[str] = None
-
-class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    role: str
-    full_name: str
-    email: str
-    apartment_id: Optional[int] = None
-    house_id: Optional[int] = None
-    apartment_name: Optional[str] = None
 
 class UserProfile(BaseModel):
     id: int
@@ -34,6 +18,15 @@ class UserProfile(BaseModel):
     house_id: Optional[int] = None
     phone: Optional[str] = None
     apartment_name: Optional[str] = None
+    must_change_password: bool = False
+    permissions: List[str] = []
+    last_login_at: Optional[datetime] = None
+
+
+class TokenResponse(UserProfile):
+    access_token: str
+    token_type: str = "bearer"
+
 
 class ChangePasswordRequest(BaseModel):
     current_password: str

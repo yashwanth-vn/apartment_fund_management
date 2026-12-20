@@ -1,5 +1,7 @@
 from datetime import datetime, timezone, date
-from sqlalchemy import String, DateTime, ForeignKey, Enum, Float, Text, Date
+from sqlalchemy import String, DateTime, ForeignKey, Enum, Text, Date
+from decimal import Decimal
+from app.core.money import MoneyType
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 import enum
@@ -17,7 +19,7 @@ class Contribution(Base):
     apartment_id: Mapped[int] = mapped_column(ForeignKey("apartments.id", ondelete="CASCADE"), nullable=False, index=True)
     house_id: Mapped[int] = mapped_column(ForeignKey("houses.id", ondelete="CASCADE"), nullable=False, index=True)
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
-    amount: Mapped[float] = mapped_column(Float, nullable=False)
+    amount: Mapped[Decimal] = mapped_column(MoneyType, nullable=False)
     payment_mode: Mapped[PaymentMode] = mapped_column(Enum(PaymentMode), nullable=False)
     reference_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     receipt_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -25,7 +27,10 @@ class Contribution(Base):
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
     ledger_entry_id: Mapped[int | None] = mapped_column(ForeignKey("ledger_entries.id", ondelete="SET NULL"), nullable=True)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    reversed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reversed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    reversal_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)
 
     apartment = relationship("Apartment", back_populates="contributions")
     house = relationship("House", back_populates="contributions")

@@ -1,108 +1,132 @@
-from fastapi import APIRouter, Depends, HTTPException, status
 from typing import List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
-from app.core.deps import get_current_tenant_user, require_roles, CurrentTenantUser
+from app.core.deps import CurrentTenantUser, get_apartment_user, require_permission
+from app.core.permissions import Permission
 from app.models.expense import Expense, ExpenseCategory, ExpenseStatus
-from app.models.user import UserRole
-from app.schemas.expense import ExpenseCreate, ExpenseUpdate, ExpenseResponse
+from app.schemas.expense import ExpenseCreate, ExpenseResponse, ExpenseUpdate
+from app.services.audit import record_audit
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
+
+
+def to_response(e: Expense, category_name: Optional[str]) -> ExpenseResponse:
+    return ExpenseResponse(
+        id=e.id,
+        apartment_id=e.apartment_id,
+        category_id=e.category_id,
+        category_name=category_name or "Uncategorized",
+        description=e.description,
+        amount=e.amount,
+        paid_to=e.paid_to,
+        receipt_url=e.receipt_url,
+        expense_date=e.expense_date,
+        remarks=e.remarks,
+        status=e.status.value,
+        settlement_id=e.settlement_id,
+        created_at=e.created_at,
+    )
+
+
+async def get_category(db: AsyncSession, apartment_id: int, category_id: int) -> ExpenseCategory:
+    cat = (await db.execute(
+        select(ExpenseCategory).where(ExpenseCategory.id == category_id, ExpenseCategory.apartment_id == apartment_id)
+    )).scalar_one_or_none()
+    if not cat:
+        raise HTTPException(status_code=404, detail="Expense category not found")
+    return cat
+
+
+async def get_unsettled_expense(db: AsyncSession, apartment_id: int, expense_id: int) -> Expense:
+    e = (await db.execute(
+        select(Expense).where(Expense.id == expense_id, Expense.apartment_id == apartment_id)
+    )).scalar_one_or_none()
+    if not e:
+        raise HTTPException(404, "Expense not found")
+    if e.status != ExpenseStatus.UNSETTLED:
+        raise HTTPException(400, "Settled expenses cannot be changed. Reverse the settlement first.")
+    return e
+
 
 @router.get("", response_model=List[ExpenseResponse])
 async def list_expenses(
     status_filter: Optional[str] = None,
-    tenant_user: CurrentTenantUser = Depends(get_current_tenant_user),
-    db: AsyncSession = Depends(get_db)
+    actor: CurrentTenantUser = Depends(get_apartment_user),
+    db: AsyncSession = Depends(get_db),
 ):
-    if not tenant_user.apartment_id:
-        raise HTTPException(status_code=400, detail="Apartment context required")
-
-    query = select(Expense).where(Expense.apartment_id == tenant_user.apartment_id)
-
+    q = (
+        select(Expense, ExpenseCategory.name)
+        .outerjoin(ExpenseCategory, ExpenseCategory.id == Expense.category_id)
+        .where(Expense.apartment_id == actor.apartment_id)
+    )
     if status_filter:
         sf = status_filter.lower()
-        if sf in ["unsettled", "pending"]:
-            query = query.where(Expense.status == ExpenseStatus.UNSETTLED)
+        if sf in ("unsettled", "pending"):
+            q = q.where(Expense.status == ExpenseStatus.UNSETTLED)
         elif sf == "settled":
-            query = query.where(Expense.status == ExpenseStatus.SETTLED)
+            q = q.where(Expense.status == ExpenseStatus.SETTLED)
+    rows = (await db.execute(q.order_by(Expense.expense_date.desc(), Expense.id.desc()))).all()
+    return [to_response(e, name) for e, name in rows]
 
-    result = await db.execute(query.order_by(Expense.expense_date.desc(), Expense.id.desc()))
-    expenses = result.scalars().all()
-
-    response = []
-    for e in expenses:
-        cat_res = await db.execute(select(ExpenseCategory).where(ExpenseCategory.id == e.category_id))
-        cat = cat_res.scalar_one_or_none()
-        cat_name = cat.name if cat else "Uncategorized"
-
-        response.append(ExpenseResponse(
-            id=e.id,
-            apartment_id=e.apartment_id,
-            category_id=e.category_id,
-            category_name=cat_name,
-            description=e.description,
-            amount=e.amount,
-            paid_to=e.paid_to,
-            receipt_url=e.receipt_url,
-            expense_date=e.expense_date,
-            remarks=e.remarks,
-            status="unsettled" if e.status == ExpenseStatus.UNSETTLED else "settled",
-            settlement_id=e.settlement_id,
-            created_at=e.created_at
-        ))
-    return response
 
 @router.post("", response_model=ExpenseResponse, status_code=status.HTTP_201_CREATED)
 async def create_expense(
-    exp_data: ExpenseCreate,
-    tenant_user: CurrentTenantUser = Depends(require_roles([UserRole.SUPER_ADMIN, UserRole.APARTMENT_ADMIN])),
-    db: AsyncSession = Depends(get_db)
+    data: ExpenseCreate,
+    actor: CurrentTenantUser = Depends(require_permission(Permission.EXPENSES_CREATE)),
+    db: AsyncSession = Depends(get_db),
 ):
-    if not tenant_user.apartment_id:
-        raise HTTPException(status_code=400, detail="Apartment context required")
-
-    # Verify category
-    cat_res = await db.execute(
-        select(ExpenseCategory).where(
-            ExpenseCategory.id == exp_data.category_id,
-            ExpenseCategory.apartment_id == tenant_user.apartment_id
-        )
-    )
-    cat = cat_res.scalar_one_or_none()
-    if not cat:
-        raise HTTPException(status_code=404, detail="Expense category not found")
-
+    cat = await get_category(db, actor.apartment_id, data.category_id)
     expense = Expense(
-        apartment_id=tenant_user.apartment_id,
-        category_id=exp_data.category_id,
-        description=exp_data.description,
-        amount=exp_data.amount,
-        paid_to=exp_data.paid_to,
-        receipt_url=exp_data.receipt_url,
-        expense_date=exp_data.expense_date,
-        remarks=exp_data.remarks,
+        apartment_id=actor.apartment_id,
         status=ExpenseStatus.UNSETTLED,
-        created_by_id=tenant_user.user.id
+        created_by_id=actor.user.id,
+        **data.model_dump(),
     )
     db.add(expense)
+    record_audit(db, "CREATE_EXPENSE", "Expense", f"{data.description} - {data.amount} to {data.paid_to}",
+                 apartment_id=actor.apartment_id, user_id=actor.user.id)
     await db.commit()
     await db.refresh(expense)
+    return to_response(expense, cat.name)
 
-    return ExpenseResponse(
-        id=expense.id,
-        apartment_id=expense.apartment_id,
-        category_id=expense.category_id,
-        category_name=cat.name,
-        description=expense.description,
-        amount=expense.amount,
-        paid_to=expense.paid_to,
-        receipt_url=expense.receipt_url,
-        expense_date=expense.expense_date,
-        remarks=expense.remarks,
-        status="unsettled",
-        settlement_id=expense.settlement_id,
-        created_at=expense.created_at
-    )
+
+@router.patch("/{expense_id}", response_model=ExpenseResponse)
+async def update_expense(
+    expense_id: int,
+    data: ExpenseUpdate,
+    actor: CurrentTenantUser = Depends(require_permission(Permission.EXPENSES_EDIT)),
+    db: AsyncSession = Depends(get_db),
+):
+    e = await get_unsettled_expense(db, actor.apartment_id, expense_id)
+    fields = data.model_dump(exclude_unset=True)
+    for key in ("description", "amount", "paid_to", "expense_date", "category_id"):
+        if key in fields and fields[key] is None:
+            raise HTTPException(400, f"{key} cannot be empty")
+    if "category_id" in fields:
+        await get_category(db, actor.apartment_id, fields["category_id"])
+    for key, value in fields.items():
+        setattr(e, key, value)
+    record_audit(db, "UPDATE_EXPENSE", "Expense", f"Updated expense #{e.id}: {sorted(fields)}",
+                 apartment_id=actor.apartment_id, user_id=actor.user.id)
+    await db.commit()
+    await db.refresh(e)
+    cat = await db.get(ExpenseCategory, e.category_id)
+    return to_response(e, cat.name if cat else None)
+
+
+@router.delete("/{expense_id}")
+async def delete_expense(
+    expense_id: int,
+    actor: CurrentTenantUser = Depends(require_permission(Permission.EXPENSES_EDIT)),
+    db: AsyncSession = Depends(get_db),
+):
+    e = await get_unsettled_expense(db, actor.apartment_id, expense_id)
+    record_audit(db, "DELETE_EXPENSE", "Expense", f"Deleted expense #{e.id}: {e.description} ({e.amount})",
+                 apartment_id=actor.apartment_id, user_id=actor.user.id)
+    await db.delete(e)
+    await db.commit()
+    return {"message": "Expense deleted"}

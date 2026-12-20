@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { FileSpreadsheet, Download, Printer, User, Search, FileText } from 'lucide-react';
-import { api } from '../../services/api';
+import { FileSpreadsheet, Download, Printer } from 'lucide-react';
+import { api, apiError } from '../../services/api';
 import { House, OwnerStatement } from '../../types';
 import { downloadCSV } from '../../services/exportUtils';
 import { Button } from '../../components/ui/Button';
@@ -10,7 +10,7 @@ export const ReportsPage: React.FC = () => {
   const [houses, setHouses] = useState<House[]>([]);
   const [selectedHouseId, setSelectedHouseId] = useState<string>('');
   const [statement, setStatement] = useState<OwnerStatement | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [, setLoading] = useState(false);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export const ReportsPage: React.FC = () => {
       const res = await api.get(`/reports/owner-statement?house_id=${houseId}`);
       setStatement(res.data);
     } catch (err) {
-      alert('Failed to fetch statement');
+      alert(apiError(err, 'Failed to fetch statement'));
     } finally {
       setLoading(false);
     }

@@ -1,18 +1,28 @@
-from pydantic import BaseModel
-from typing import Optional, List
 from datetime import date, datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict
+
+from app.core.money import Money, PositiveMoney
 from app.models.contribution import PaymentMode
-from app.models.settlement import SettlementStatus
 from app.models.ledger import LedgerEntryType
+from app.models.settlement import SettlementStatus
+from app.schemas.common import Text
+
 
 class ContributionCreate(BaseModel):
     house_id: int
-    amount: float
+    amount: PositiveMoney
     payment_mode: PaymentMode
     reference_number: Optional[str] = None
     receipt_url: Optional[str] = None
     payment_date: date
     remarks: Optional[str] = None
+
+
+class ContributionReverse(BaseModel):
+    reason: Text
+
 
 class ContributionResponse(BaseModel):
     id: int
@@ -21,39 +31,42 @@ class ContributionResponse(BaseModel):
     house_number: str
     owner_id: Optional[int] = None
     owner_name: Optional[str] = None
-    amount: float
+    amount: Money
     payment_mode: PaymentMode
     reference_number: Optional[str] = None
     receipt_url: Optional[str] = None
     payment_date: date
     remarks: Optional[str] = None
     ledger_entry_id: Optional[int] = None
+    reversed_at: Optional[datetime] = None
+    reversal_reason: Optional[str] = None
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 class SettlementPreview(BaseModel):
     pending_expenses_count: int
-    total_amount: float
+    total_amount: Money
     active_houses_count: int
-    per_house_share: float
+    per_house_share: Money
+    # Houses that pay one extra cent so the split adds up exactly
+    houses_with_extra_cent: int = 0
     expense_ids: List[int]
 
+
 class SettlementResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     apartment_id: int
     settlement_number: str
     settlement_date: datetime
-    total_amount: float
+    total_amount: Money
     active_houses_count: int
-    per_house_share: float
+    per_house_share: Money
     status: SettlementStatus
     created_at: datetime
     reversed_at: Optional[datetime] = None
 
-    class Config:
-        from_attributes = True
 
 class LedgerEntryResponse(BaseModel):
     id: int
@@ -61,29 +74,31 @@ class LedgerEntryResponse(BaseModel):
     house_id: int
     house_number: str
     entry_type: LedgerEntryType
-    debit_amount: float
-    credit_amount: float
-    running_balance: float
+    debit_amount: Money
+    credit_amount: Money
+    running_balance: Money
     description: str
     reference_id: Optional[int] = None
     reference_type: Optional[str] = None
     transaction_date: datetime
     created_at: datetime
 
-    class Config:
-        from_attributes = True
 
 class NoticeCreate(BaseModel):
-    title: str
-    content: str
+    title: Text
+    content: Text
     is_pinned: bool = False
 
+
 class NoticeUpdate(BaseModel):
-    title: Optional[str] = None
-    content: Optional[str] = None
+    title: Optional[Text] = None
+    content: Optional[Text] = None
     is_pinned: Optional[bool] = None
 
+
 class NoticeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     apartment_id: int
     title: str
@@ -91,6 +106,3 @@ class NoticeResponse(BaseModel):
     is_pinned: bool
     created_at: datetime
     updated_at: datetime
-
-    class Config:
-        from_attributes = True
