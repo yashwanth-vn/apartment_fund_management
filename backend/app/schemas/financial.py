@@ -1,10 +1,13 @@
 from datetime import date, datetime
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, StringConstraints, field_validator
 
 from app.core.money import Money, PositiveMoney
 from app.models.contribution import PaymentMode
+from app.models.payment_request import PaymentRequestStatus
 from app.models.ledger import LedgerEntryType
 from app.models.settlement import SettlementStatus
 from app.schemas.common import ReceiptUrl, Text
@@ -106,3 +109,47 @@ class NoticeResponse(BaseModel):
     is_pinned: bool
     created_at: datetime
     updated_at: datetime
+
+
+# UPI transaction reference (UTR / UPI Ref No.): 12 digits in practice; allow other bank formats.
+Utr = Annotated[
+    str,
+    BeforeValidator(lambda v: "".join(v.split()).upper() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[A-Z0-9]{6,40}$"),
+]
+
+
+class PaymentRequestCreate(BaseModel):
+    amount: PositiveMoney
+    utr: Utr
+    payment_date: date
+    note: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]] = None
+
+    @field_validator("payment_date")
+    @classmethod
+    def not_in_future(cls, v: date) -> date:
+        # One day of slack for time zones (UTC server, IST users)
+        if (v - date.today()).days > 1:
+            raise ValueError("Payment date cannot be in the future")
+        return v
+
+
+class PaymentRequestReject(BaseModel):
+    reason: Text
+
+
+class PaymentRequestResponse(BaseModel):
+    id: int
+    house_id: int
+    house_number: str
+    submitted_by_name: Optional[str] = None
+    amount: Money
+    utr: str
+    payment_date: date
+    note: Optional[str] = None
+    status: PaymentRequestStatus
+    contribution_id: Optional[int] = None
+    reviewed_by_name: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    rejection_reason: Optional[str] = None
+    created_at: datetime

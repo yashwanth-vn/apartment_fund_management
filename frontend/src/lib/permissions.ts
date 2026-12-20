@@ -18,7 +18,8 @@ export type Permission =
   | 'apartment:read_all'
   | 'audit:read'
   | 'notices:manage'
-  | 'uploads:create';
+  | 'uploads:create'
+  | 'payments:submit';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   super_admin: 'Super Admin',
@@ -33,7 +34,7 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   apartment_admin: 'Full control of one apartment, including user accounts',
   treasurer: 'Records contributions and expenses and runs settlements; cannot manage users or reverse entries',
   viewer: 'Read-only access to all of the apartment’s records (committee member, auditor)',
-  house_owner: 'Read-only access to their own house, plus common expenses and notices',
+  house_owner: 'Read-only access to their own house, plus common expenses and notices; can report UPI payments for approval',
 };
 
 export const ROLE_BADGE: Record<UserRole, 'danger' | 'info' | 'warning' | 'neutral' | 'success'> = {

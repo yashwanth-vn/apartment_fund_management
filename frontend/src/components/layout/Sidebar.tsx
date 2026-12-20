@@ -15,6 +15,7 @@ import {
   FolderCog,
   UserCog,
   ScrollText,
+  Smartphone,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -28,7 +29,8 @@ interface NavItem {
   permission?: Permission;
 }
 
-export const Sidebar: React.FC = () => {
+/** On phones the sidebar is a slide-in drawer; from the md breakpoint up it is always shown. */
+export const Sidebar: React.FC<{ open?: boolean; onClose?: () => void }> = ({ open = false, onClose }) => {
   const { user, role, logout, can, superAdminContext } = useAuth();
 
   const superAdminLinks: NavItem[] = [
@@ -42,6 +44,7 @@ export const Sidebar: React.FC = () => {
     { to: '/admin/owners', label: 'House Owners', icon: Users, permission: 'users:read' },
     { to: '/admin/users', label: 'Users & Roles', icon: UserCog, permission: 'users:read' },
     { to: '/admin/contributions', label: 'Contributions', icon: CreditCard },
+    { to: '/admin/payments', label: 'UPI Payments', icon: Smartphone, permission: 'apartment:read_all' },
     { to: '/admin/expenses', label: 'Expenses', icon: Receipt },
     { to: '/admin/categories', label: 'Categories', icon: FolderCog },
     { to: '/admin/settlement', label: 'Settlement Engine', icon: Calculator, permission: 'settlements:run' },
@@ -53,6 +56,7 @@ export const Sidebar: React.FC = () => {
 
   const ownerLinks: NavItem[] = [
     { to: '/owner', label: 'My Balance', icon: LayoutDashboard },
+    { to: '/owner/pay', label: 'Pay Now', icon: Smartphone },
     { to: '/owner/contributions', label: 'My Contributions', icon: CreditCard },
     { to: '/owner/settlements', label: 'My Settlements', icon: Calculator },
     { to: '/owner/ledger', label: 'My Ledger', icon: BookOpen },
@@ -70,7 +74,13 @@ export const Sidebar: React.FC = () => {
   links = links.filter((l) => !l.permission || can(l.permission));
 
   return (
-    <aside className="w-64 bg-slate-900/95 border-r border-slate-800/80 flex flex-col justify-between h-screen sticky top-0 z-30 select-none">
+    <>
+    {open && <div className="fixed inset-0 bg-black/60 z-30 md:hidden" onClick={onClose} aria-hidden="true" />}
+    <aside
+      className={`w-64 bg-slate-900 md:bg-slate-900/95 border-r border-slate-800/80 flex flex-col justify-between h-screen select-none
+        fixed inset-y-0 left-0 z-40 transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full'}
+        md:sticky md:top-0 md:translate-x-0 md:z-30 md:shrink-0`}
+    >
       <div>
         {/* Brand */}
         <div className="p-6 border-b border-slate-800/60 flex items-center space-x-3">
@@ -102,6 +112,7 @@ export const Sidebar: React.FC = () => {
               <NavLink
                 key={link.to}
                 to={link.to}
+                onClick={onClose}
                 end={link.to === '/admin' || link.to === '/owner' || link.to === '/superadmin'}
                 className={({ isActive }) =>
                   `flex items-center space-x-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
@@ -136,5 +147,6 @@ export const Sidebar: React.FC = () => {
         </div>
       </div>
     </aside>
+    </>
   );
 };

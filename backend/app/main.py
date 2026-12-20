@@ -10,6 +10,7 @@ from sqlalchemy import text
 import app.models  # noqa: F401  (register all models)
 from app.api.v1 import (
     apartments,
+    payments,
     auth,
     categories,
     contributions,
@@ -61,7 +62,7 @@ app.add_middleware(
 
 for module in (
     auth, users, super_admin, apartments, houses, owners, contributions,
-    expenses, categories, settlements, ledger, notices, reports, uploads,
+    expenses, categories, settlements, ledger, notices, reports, uploads, payments,
 ):
     app.include_router(module.router, prefix=settings.API_V1_STR)
 

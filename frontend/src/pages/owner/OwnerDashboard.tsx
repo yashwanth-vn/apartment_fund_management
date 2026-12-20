@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, CreditCard, Calculator, Bell, Download } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Wallet, CreditCard, Calculator, Bell, Download, Smartphone } from 'lucide-react';
 import { api, apiError } from '../../services/api';
 import { House, Contribution, Settlement, LedgerEntry, Notice } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -13,6 +14,7 @@ export const OwnerDashboard: React.FC = () => {
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchData = async () => {
@@ -68,9 +70,14 @@ export const OwnerDashboard: React.FC = () => {
           <h2 className="text-2xl font-bold text-white tracking-tight">Resident Financial Portal</h2>
           <p className="text-sm text-slate-400 font-medium">Unit #{house?.house_number || 'N/A'} • Personal Balance & Ledger Summary</p>
         </div>
-        <Button onClick={downloadStatement} icon={<Download size={16} />}>
-          Download Statement CSV
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button variant="success" onClick={() => navigate('/owner/pay')} icon={<Smartphone size={16} />}>
+            Pay Now
+          </Button>
+          <Button variant="secondary" onClick={downloadStatement} icon={<Download size={16} />}>
+            Download Statement CSV
+          </Button>
+        </div>
       </div>
 
       {/* Balance Stat Card */}

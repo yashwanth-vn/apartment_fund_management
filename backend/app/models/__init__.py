@@ -8,6 +8,7 @@ from app.models.contribution import Contribution, PaymentMode
 from app.models.notice import Notice
 from app.models.audit import AuditLog
 from app.models.stored_file import StoredFile
+from app.models.payment_request import PaymentRequest, PaymentRequestStatus
 
 __all__ = [
     "Apartment",
@@ -30,4 +31,6 @@ __all__ = [
     "Notice",
     "AuditLog",
     "StoredFile",
+    "PaymentRequest",
+    "PaymentRequestStatus",
 ]

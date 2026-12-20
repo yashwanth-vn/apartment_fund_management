@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -23,6 +23,8 @@ import { ReportsPage } from './pages/admin/ReportsPage';
 import { OwnerDashboard } from './pages/owner/OwnerDashboard';
 import { MySettlements } from './pages/owner/MySettlements';
 import { CommonExpenses } from './pages/owner/CommonExpenses';
+import { PayNow } from './pages/owner/PayNow';
+import { PaymentsManager } from './pages/admin/PaymentsManager';
 import { homePath, STAFF_ROLES, type Permission } from './lib/permissions';
 import type { UserRole } from './types';
 
@@ -32,6 +34,7 @@ const FullScreenMessage: React.FC<{ text: string }> = ({ text }) => (
 
 const AppLayout: React.FC = () => {
   const { isAuthenticated, isLoading, mustChangePassword } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (isLoading) return <FullScreenMessage text="Loading AptKeep..." />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
@@ -39,10 +42,10 @@ const AppLayout: React.FC = () => {
 
   return (
     <div className="flex min-h-screen bg-slate-950 text-slate-100">
-      <Sidebar />
+      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-        <Navbar />
-        <main className="p-8 flex-1">
+        <Navbar onMenuClick={() => setMenuOpen(true)} />
+        <main className="p-4 md:p-8 flex-1">
           <Outlet />
         </main>
       </div>
@@ -94,6 +97,9 @@ export const AppContent: React.FC = () => {
         <Route element={<Guard roles={STAFF_ROLES} permission="settlements:run" />}>
           <Route path="/admin/settlement" element={<SettlementEngine />} />
         </Route>
+        <Route element={<Guard roles={STAFF_ROLES} permission="apartment:read_all" />}>
+          <Route path="/admin/payments" element={<PaymentsManager />} />
+        </Route>
         <Route element={<Guard roles={STAFF_ROLES} permission="audit:read" />}>
           <Route path="/admin/audit" element={<AuditLogView />} />
         </Route>
@@ -101,6 +107,7 @@ export const AppContent: React.FC = () => {
         {/* House owner area: scoped to the owner's own house */}
         <Route element={<Guard roles={['house_owner']} />}>
           <Route path="/owner" element={<OwnerDashboard />} />
+          <Route path="/owner/pay" element={<PayNow />} />
           <Route path="/owner/contributions" element={<ContributionRecorder />} />
           <Route path="/owner/settlements" element={<MySettlements />} />
           <Route path="/owner/ledger" element={<LedgerView />} />

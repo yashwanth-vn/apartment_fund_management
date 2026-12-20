@@ -5,6 +5,7 @@ export type HouseStatus = 'active' | 'inactive';
 export type PaymentMode = 'cash' | 'upi' | 'bank_transfer' | 'cheque';
 export type ExpenseStatus = 'unsettled' | 'settled';
 export type SettlementStatus = 'completed' | 'reversed';
+export type PaymentRequestStatus = 'pending' | 'approved' | 'rejected';
 export type LedgerEntryType = 'contribution' | 'opening_balance' | 'settlement' | 'refund' | 'adjustment';
 
 export interface User {
@@ -64,6 +65,8 @@ export interface Apartment {
   address: string;
   contact_email: string;
   contact_phone: string;
+  upi_id?: string | null;
+  upi_payee_name?: string | null;
   status: ApartmentStatus;
   created_at: string;
 }
@@ -201,4 +204,21 @@ export interface OwnerStatement {
     credit: number;
     running_balance: number;
   }[];
+}
+
+export interface PaymentRequest {
+  id: number;
+  house_id: number;
+  house_number: string;
+  submitted_by_name?: string | null;
+  amount: number;
+  utr: string;
+  payment_date: string;
+  note?: string | null;
+  status: PaymentRequestStatus;
+  contribution_id?: number | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  rejection_reason?: string | null;
+  created_at: string;
 }

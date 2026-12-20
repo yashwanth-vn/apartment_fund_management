@@ -36,8 +36,21 @@ class ApartmentCreatedResponse(BaseModel):
     admin_email: str
     temporary_password: str
 
+UpiId = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,63}$", max_length=100),
+]
+
+class UpiSettingsUpdate(BaseModel):
+    """Send upi_id = null to turn UPI payments off."""
+    upi_id: Optional[UpiId] = None
+    upi_payee_name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]] = None
+
 class ApartmentResponse(ApartmentBase):
     id: int
+    upi_id: Optional[str] = None
+    upi_payee_name: Optional[str] = None
     status: ApartmentStatus
     created_at: datetime
 

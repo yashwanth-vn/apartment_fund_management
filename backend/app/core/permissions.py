@@ -44,6 +44,9 @@ class Permission(str, Enum):
     # Files
     UPLOADS_CREATE = "uploads:create"
 
+    # Online payments: owners submit a UPI payment for approval
+    PAYMENTS_SUBMIT = "payments:submit"
+
 
 P = Permission
 
@@ -77,8 +80,9 @@ ROLE_PERMISSIONS: Dict[UserRole, FrozenSet[Permission]] = {
         P.APARTMENT_READ_ALL,
         P.USERS_READ,
     }),
-    # House owner: read-only, own house only (enforced in endpoints).
-    UserRole.HOUSE_OWNER: frozenset(),
+    # House owner: read-only, own house only (enforced in endpoints), plus reporting
+    # a UPI payment, which only reaches the ledger once staff approve it.
+    UserRole.HOUSE_OWNER: frozenset({P.PAYMENTS_SUBMIT}),
 }
 
 # Which roles each role may create / manage inside an apartment.

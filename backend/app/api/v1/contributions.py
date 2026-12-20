@@ -14,6 +14,7 @@ from app.models.ledger import LedgerEntryType
 from app.models.user import User
 from app.schemas.financial import ContributionCreate, ContributionResponse, ContributionReverse
 from app.services.audit import record_audit
+from app.services.contribution_service import create_contribution
 from app.services.ledger_service import LedgerService
 
 router = APIRouter(prefix="/contributions", tags=["Contributions"])
@@ -74,33 +75,17 @@ async def record_contribution(
     if not house:
         raise HTTPException(status_code=404, detail="House not found in this apartment")
 
-    ref = f" (Ref: {data.reference_number})" if data.reference_number else ""
-    entry = await LedgerService.record_entry(
-        db=db,
-        apartment_id=actor.apartment_id,
-        house_id=house.id,
-        entry_type=LedgerEntryType.CONTRIBUTION,
-        credit_amount=data.amount,
-        description=f"Contribution via {data.payment_mode.value.upper()}{ref}",
-        created_by_id=actor.user.id,
-    )
-    contribution = Contribution(
-        apartment_id=actor.apartment_id,
-        house_id=house.id,
-        owner_id=house.owner_id,
+    contribution = await create_contribution(
+        db,
+        house=house,
         amount=data.amount,
         payment_mode=data.payment_mode,
+        payment_date=data.payment_date,
+        created_by_id=actor.user.id,
         reference_number=data.reference_number,
         receipt_url=data.receipt_url,
-        payment_date=data.payment_date,
         remarks=data.remarks,
-        ledger_entry_id=entry.id,
-        created_by_id=actor.user.id,
     )
-    db.add(contribution)
-    await db.flush()
-    entry.reference_id = contribution.id
-    entry.reference_type = "contribution"
     record_audit(db, "RECORD_CONTRIBUTION", "Contribution",
                  f"Recorded {data.amount} for house {house.house_number}",
                  apartment_id=actor.apartment_id, user_id=actor.user.id)
