@@ -7,7 +7,7 @@ from app.core.money import Money, PositiveMoney
 from app.models.contribution import PaymentMode
 from app.models.ledger import LedgerEntryType
 from app.models.settlement import SettlementStatus
-from app.schemas.common import Text
+from app.schemas.common import ReceiptUrl, Text
 
 
 class ContributionCreate(BaseModel):
@@ -15,7 +15,7 @@ class ContributionCreate(BaseModel):
     amount: PositiveMoney
     payment_mode: PaymentMode
     reference_number: Optional[str] = None
-    receipt_url: Optional[str] = None
+    receipt_url: ReceiptUrl = None
     payment_date: date
     remarks: Optional[str] = None
 

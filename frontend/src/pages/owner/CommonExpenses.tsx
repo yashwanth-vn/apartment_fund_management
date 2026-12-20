@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Paperclip } from 'lucide-react';
+import { Receipt } from 'lucide-react';
 import { api } from '../../services/api';
+import { ReceiptLink } from '../../components/ReceiptLink';
 import { Expense } from '../../types';
 
 export const CommonExpenses: React.FC = () => {
@@ -47,14 +48,7 @@ export const CommonExpenses: React.FC = () => {
                   <td className="px-6 py-4 text-slate-400">{e.expense_date}</td>
                   <td className="px-6 py-4">
                     {e.receipt_url ? (
-                      <a
-                        href={e.receipt_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-blue-400 flex items-center gap-1 hover:underline font-medium"
-                      >
-                        <Paperclip size={12} /> View Receipt
-                      </a>
+                      <ReceiptLink url={e.receipt_url} label="View Receipt" className="text-xs" />
                     ) : (
                       <span className="text-xs text-slate-500">-</span>
                     )}

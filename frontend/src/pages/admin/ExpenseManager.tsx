@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Plus, Paperclip, Pencil, Trash2 } from 'lucide-react';
-import { api, apiError, fileUrl } from '../../services/api';
+import { Receipt, Plus, Pencil, Trash2 } from 'lucide-react';
+import { api, apiError } from '../../services/api';
+import { ReceiptLink } from '../../components/ReceiptLink';
 import { useAuth } from '../../context/AuthContext';
 import { Expense, ExpenseCategory } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -175,10 +176,7 @@ export const ExpenseManager: React.FC = () => {
                   <td className="px-6 py-4 text-slate-400">{e.expense_date}</td>
                   <td className="px-6 py-4">
                     {e.receipt_url ? (
-                      <a href={fileUrl(e.receipt_url)} target="_blank" rel="noreferrer"
-                        className="text-xs text-blue-400 flex items-center gap-1 hover:underline font-medium">
-                        <Paperclip size={12} /> View
-                      </a>
+                      <ReceiptLink url={e.receipt_url} className="text-xs" />
                     ) : <span className="text-xs text-slate-500">-</span>}
                   </td>
                   <td className="px-6 py-4">

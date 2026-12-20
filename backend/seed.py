@@ -44,6 +44,33 @@ def run_migrations() -> None:
     command.upgrade(cfg, "head")
 
 
+async def lock_down_public_api() -> None:
+    """Supabase publishes the `public` schema through its Data API (PostgREST) to anyone
+    holding the project's anon key. AptKeep never uses that API, so: enable row level
+    security with no policies on every table, and revoke the API roles' grants.
+    The app's own connection (the table owner) is unaffected. Safe to re-run."""
+    if engine.dialect.name != "postgresql":
+        return
+    async with engine.begin() as conn:
+        tables = (await conn.execute(text(
+            "SELECT tablename FROM pg_tables WHERE schemaname = current_schema()"
+        ))).scalars().all()
+        api_roles = (await conn.execute(text(
+            "SELECT rolname FROM pg_roles WHERE rolname IN ('anon', 'authenticated')"
+        ))).scalars().all()
+        for table in tables:
+            await conn.execute(text(f'ALTER TABLE "{table}" ENABLE ROW LEVEL SECURITY'))
+            for role in api_roles:
+                await conn.execute(text(f'REVOKE ALL ON TABLE "{table}" FROM {role}'))
+        schema = (await conn.execute(text("SELECT current_schema()"))).scalar_one()
+        for role in api_roles:
+            await conn.execute(text(f'REVOKE ALL ON ALL SEQUENCES IN SCHEMA "{schema}" FROM {role}'))
+    await engine.dispose()
+    if tables:
+        print(f"✔ Row level security on for {len(tables)} tables"
+              + (f"; revoked Data API access ({', '.join(api_roles)})" if api_roles else ""))
+
+
 async def is_legacy_database() -> bool:
     """True for a database created by the old create_all() code (tables but no migration history)."""
     def check(sync_conn):
@@ -161,6 +188,7 @@ def main() -> None:
         )
 
     run_migrations()
+    asyncio.run(lock_down_public_api())
     asyncio.run(seed(args.demo))
 
 

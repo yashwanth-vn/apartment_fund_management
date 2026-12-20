@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Paperclip, Upload, X } from 'lucide-react';
-import { apiError, fileUrl, uploadReceipt } from '../services/api';
+import { Upload, X } from 'lucide-react';
+import { apiError, uploadReceipt } from '../services/api';
+import { ReceiptLink } from './ReceiptLink';
 
 interface Props {
   value: string;
@@ -37,9 +38,7 @@ export const ReceiptField: React.FC<Props> = ({ value, onChange, label = 'Receip
       <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">{label}</label>
       {value ? (
         <div className="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-4 py-2.5 text-sm">
-          <a href={fileUrl(value)} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline flex items-center gap-1.5 truncate">
-            <Paperclip size={14} /> View attached receipt
-          </a>
+          <ReceiptLink url={value} label="View attached receipt" iconSize={14} className="truncate" />
           <button type="button" onClick={() => onChange('')} className="text-slate-400 hover:text-rose-400" title="Remove">
             <X size={16} />
           </button>

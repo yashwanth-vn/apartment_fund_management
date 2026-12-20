@@ -1,6 +1,7 @@
 import logging
 import secrets
 from typing import Annotated, List
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -24,8 +25,14 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./apt_keep.db"
 
-    UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_BYTES: int = 5 * 1024 * 1024  # 5 MB
+
+    # Built frontend (Vite dist) to serve from the same origin, e.g. on Render. Empty = API only.
+    FRONTEND_DIST: str = ""
+
+    # Number of reverse proxies in front of the app that append to X-Forwarded-For
+    # (Render: 1). Used to find the real client IP for login throttling; 0 = use the socket peer.
+    TRUSTED_PROXY_HOPS: int = 0
 
     # Comma-separated list in .env, e.g. CORS_ORIGINS=http://localhost:3000,https://app.example.com
     CORS_ORIGINS: Annotated[List[str], NoDecode] = ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -43,6 +50,25 @@ class Settings(BaseSettings):
     def split_origins(cls, v):
         if isinstance(v, str) and not v.strip().startswith("["):
             return [o.strip() for o in v.split(",") if o.strip()]
+        return v
+
+    @field_validator("DATABASE_URL", mode="after")
+    @classmethod
+    def normalise_database_url(cls, v: str) -> str:
+        """Accept the plain postgres:// strings that Supabase/Render/Heroku hand out."""
+        v = v.strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                v = "postgresql+asyncpg://" + v[len(prefix):]
+        if v.startswith("postgresql+asyncpg://"):
+            parts = urlsplit(v)
+            query = dict(parse_qsl(parts.query))
+            # asyncpg uses ssl=..., not libpq's sslmode=...
+            if "sslmode" in query:
+                query.setdefault("ssl", query.pop("sslmode"))
+            if (parts.hostname or "").endswith((".supabase.com", ".supabase.co")):
+                query.setdefault("ssl", "require")
+            v = urlunsplit(parts._replace(query=urlencode(query)))
         return v
 
     @model_validator(mode="after")

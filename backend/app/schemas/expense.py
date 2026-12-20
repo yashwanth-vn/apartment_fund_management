@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 from app.core.money import Money, PositiveMoney
-from app.schemas.common import Name, Text
+from app.schemas.common import Name, ReceiptUrl, Text
 
 
 class CategoryCreate(BaseModel):
@@ -34,7 +34,7 @@ class ExpenseCreate(BaseModel):
     amount: PositiveMoney
     paid_to: Name
     expense_date: date
-    receipt_url: Optional[str] = None
+    receipt_url: ReceiptUrl = None
     remarks: Optional[str] = None
 
 
@@ -44,7 +44,7 @@ class ExpenseUpdate(BaseModel):
     amount: Optional[PositiveMoney] = None
     paid_to: Optional[Name] = None
     expense_date: Optional[date] = None
-    receipt_url: Optional[str] = None
+    receipt_url: ReceiptUrl = None
     remarks: Optional[str] = None
 
 

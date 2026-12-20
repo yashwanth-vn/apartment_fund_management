@@ -11,7 +11,6 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': { target: backend, changeOrigin: true },
-      '/uploads': { target: backend, changeOrigin: true },
     },
   },
 })

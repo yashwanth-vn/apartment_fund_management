@@ -27,8 +27,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
       SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-superadmin@aptkeep.com}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
-    volumes:
-      - uploads:/app/uploads
+      # nginx sets X-Forwarded-For to the real client IP (used by the login throttle)
+      TRUSTED_PROXY_HOPS: "1"
     depends_on:
       db:
         condition: service_healthy
@@ -44,4 +44,3 @@ services:
 
 volumes:
   postgres_data:
-  uploads:

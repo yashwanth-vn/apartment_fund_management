@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { CreditCard, PlusCircle, CheckCircle2, Undo2, Paperclip } from 'lucide-react';
-import { api, apiError, fileUrl } from '../../services/api';
+import { CreditCard, PlusCircle, CheckCircle2, Undo2 } from 'lucide-react';
+import { api, apiError } from '../../services/api';
+import { ReceiptLink } from '../../components/ReceiptLink';
 import { useAuth } from '../../context/AuthContext';
 import { House, Contribution, PaymentMode } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -185,9 +186,7 @@ export const ContributionRecorder: React.FC = () => {
                     <td className="px-6 py-4 font-mono text-xs text-slate-400">
                       {c.reference_number || '-'}
                       {c.receipt_url && (
-                        <a href={fileUrl(c.receipt_url)} target="_blank" rel="noreferrer" className="ml-2 text-blue-400 inline-flex items-center gap-0.5">
-                          <Paperclip size={11} />receipt
-                        </a>
+                        <ReceiptLink url={c.receipt_url} label="receipt" iconSize={11} className="ml-2" />
                       )}
                     </td>
                     <td className="px-6 py-4 text-slate-400">{c.payment_date}</td>

@@ -4,7 +4,6 @@ import tempfile
 # Configure the app for tests BEFORE importing it.
 _tmp = tempfile.mkdtemp(prefix="aptkeep-test-")
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_tmp}/test.db"
-os.environ["UPLOAD_DIR"] = os.path.join(_tmp, "uploads")
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production-use-0123456789"
 os.environ["ENVIRONMENT"] = "test"
 

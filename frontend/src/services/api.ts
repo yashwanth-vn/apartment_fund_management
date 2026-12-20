@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 
-// In dev, Vite proxies /api and /uploads to the backend; in Docker, nginx does.
+// In dev, Vite proxies /api to the backend; on Render the backend serves the app itself.
 // Set VITE_API_URL only when the API lives on a different origin.
 export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
@@ -64,9 +64,30 @@ export async function uploadReceipt(file: File): Promise<string> {
   return res.data.url as string;
 }
 
-/** Resolve a stored file URL (e.g. /uploads/...) against the API origin when it is on another host. */
-export function fileUrl(url: string | null | undefined): string {
-  if (!url) return '';
-  if (/^https?:\/\//.test(url) || !/^https?:\/\//.test(API_BASE_URL)) return url;
-  return new URL(url, API_BASE_URL).toString();
+const STORED_FILE = /^\/api\/v1\/files\/([0-9a-f]{32})$/;
+
+/** Receipts uploaded to AptKeep are private: fetch a short-lived signed link, then open it. */
+export async function openReceipt(url: string): Promise<void> {
+  const stored = STORED_FILE.exec(url);
+  if (!stored) {
+    if (/^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  // Open the tab synchronously so pop-up blockers allow it, then point it at the file.
+  const tab = window.open('', '_blank');
+  try {
+    const res = await api.get(`/files/${stored[1]}/link`);
+    const target = /^https?:\/\//.test(API_BASE_URL)
+      ? new URL(res.data.url, API_BASE_URL).toString()
+      : res.data.url;
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = target;
+    } else {
+      window.location.href = target;
+    }
+  } catch (err) {
+    tab?.close();
+    alert(apiError(err, 'Could not open the receipt'));
+  }
 }

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.permissions import permissions_for
@@ -19,6 +20,18 @@ from app.models.user import User, UserRole, UserStatus
 from app.schemas.auth import ChangePasswordRequest, LoginRequest, TokenResponse, UserProfile
 from app.services.audit import record_audit
 from app.services.user_service import house_for_owner
+
+
+def client_ip_of(request: Request) -> str:
+    """Real client IP. Behind N trusted proxies, the Nth entry from the right of
+    X-Forwarded-For is the one the outermost proxy saw (left entries can be forged)."""
+    hops = settings.TRUSTED_PROXY_HOPS
+    if hops > 0:
+        chain = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+        if len(chain) >= hops:
+            return chain[-hops]
+    return request.client.host if request.client else "unknown"
+
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -55,7 +68,7 @@ async def build_profile(db: AsyncSession, user: User) -> UserProfile:
 @router.post("/login", response_model=TokenResponse)
 async def login(login_req: LoginRequest, request: Request, db: AsyncSession = Depends(get_db)):
     email = login_req.email.lower().strip()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = client_ip_of(request)
     throttle_key = f"{email}|{client_ip}"
 
     if login_throttle.is_locked(throttle_key):

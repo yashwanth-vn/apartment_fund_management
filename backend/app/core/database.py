@@ -1,4 +1,6 @@
+import uuid
 import warnings
+from urllib.parse import urlsplit
 
 from sqlalchemy import event
 from sqlalchemy import exc as sa_exc
@@ -17,10 +19,20 @@ if IS_SQLITE:
 
 def make_engine(url: str):
     is_sqlite = url.startswith("sqlite")
+    connect_args: dict = {}
+    if is_sqlite:
+        connect_args = {"check_same_thread": False}
+    elif urlsplit(url).port == 6543:
+        # Transaction-mode pooler: no server-side prepared statement reuse.
+        connect_args = {
+            "statement_cache_size": 0,
+            "prepared_statement_name_func": lambda: f"__asyncpg_{uuid.uuid4().hex}__",
+        }
     eng = create_async_engine(
         url,
         echo=False,
-        connect_args={"check_same_thread": False} if is_sqlite else {},
+        pool_pre_ping=not is_sqlite,  # hosted Postgres closes idle connections
+        connect_args=connect_args,
     )
     if is_sqlite:
         @event.listens_for(eng.sync_engine, "connect")

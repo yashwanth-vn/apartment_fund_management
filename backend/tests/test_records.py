@@ -5,8 +5,30 @@ async def test_upload_receipt(client, world):
     admin = await world.headers("admin")
     res = await client.post("/uploads", headers=admin, files={"file": ("r.png", PNG, "image/png")})
     assert res.status_code == 201, res.text
-    url = res.json()["url"]
-    assert url.startswith(f"/uploads/apt{world.ids['apt_a']}/") and url.endswith(".png")
+    body = res.json()
+    assert body["url"] == f"/api/v1/files/{body['id']}"
+
+    # Any member of the apartment can get a short-lived link; the link needs no auth header.
+    owner = await world.headers("owner1")
+    link = await client.get(f"/files/{body['id']}/link", headers=owner)
+    assert link.status_code == 200, link.text
+    dl = await client.get(link.json()["url"].removeprefix("/api/v1"))
+    assert dl.status_code == 200 and dl.content == PNG and dl.headers["content-type"] == "image/png"
+
+    # ...but not members of another apartment, and not with a forged or missing signature.
+    other = await world.headers("admin_b")
+    assert (await client.get(f"/files/{body['id']}/link", headers=other)).status_code == 404
+    assert (await client.get(f"/files/{body['id']}/download?sig=bogus")).status_code == 403
+    assert (await client.get(f"/files/{body['id']}/download")).status_code == 422
+
+    # The uploaded reference is accepted on an expense; script links are not.
+    cat = (await client.get("/categories", headers=admin)).json()[0]["id"]
+    expense = {"category_id": cat, "description": "Pump", "amount": "10.00", "paid_to": "X",
+               "expense_date": "2026-12-01"}
+    ok = await client.post("/expenses", headers=admin, json={**expense, "receipt_url": body["url"]})
+    assert ok.status_code == 201, ok.text
+    evil = await client.post("/expenses", headers=admin, json={**expense, "receipt_url": "javascript:alert(1)"})
+    assert evil.status_code == 422
 
     bad = await client.post("/uploads", headers=admin, files={"file": ("r.exe", b"MZ...", "application/octet-stream")})
     assert bad.status_code == 400

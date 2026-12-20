@@ -1,0 +1,28 @@
+# Render Blueprint: New > Blueprint > pick this repo. Render reads this file.
+# You will be asked for the values marked `sync: false`.
+services:
+  - type: web
+    name: aptkeep
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free            # free sleeps after 15 min idle; "starter" ($7/mo) stays awake
+    region: singapore     # closest Render region to the Supabase project (Mumbai)
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      # Supabase > Connect > "Session pooler" connection string, with your DB password filled in
+      - key: DATABASE_URL
+        sync: false
+      # The first super admin (created on first start only; you must change the password at first login)
+      - key: SUPERADMIN_EMAIL
+        sync: false
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      # Render's proxy appends the real client IP to X-Forwarded-For
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"

@@ -7,6 +7,7 @@ from app.models.ledger import LedgerEntry, LedgerEntryType
 from app.models.contribution import Contribution, PaymentMode
 from app.models.notice import Notice
 from app.models.audit import AuditLog
+from app.models.stored_file import StoredFile
 
 __all__ = [
     "Apartment",
@@ -28,4 +29,5 @@ __all__ = [
     "PaymentMode",
     "Notice",
     "AuditLog",
+    "StoredFile",
 ]
